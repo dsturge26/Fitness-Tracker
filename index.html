@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#0f1226" />
+<title>Showing Up — Training Tracker</title>
+
+<!-- PWA / iOS home-screen -->
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Showing Up" />
+
+<style>
+  :root{
+    --bg:#0f1226;
+    --bg-2:#151933;
+    --card:#1b2042;
+    --card-2:#222a55;
+    --ink:#eef1ff;
+    --ink-soft:#aab2e0;
+    --ink-faint:#7b84b8;
+    --line:#2c3566;
+    --accent:#6ea8fe;
+    --accent-2:#8b7bfb;
+    --good:#46d6a6;
+    --good-2:#37b88c;
+    --gold:#ffce4d;
+    --radius:20px;
+    --tap:64px;
+    --safe-top:env(safe-area-inset-top, 0px);
+    --safe-bottom:env(safe-area-inset-bottom, 0px);
+  }
+
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(139,123,251,.18), transparent 60%),
+      radial-gradient(1000px 500px at -10% 0%, rgba(110,168,254,.16), transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    min-height:100dvh;
+    -webkit-font-smoothing:antialiased;
+    overscroll-behavior-y:contain;
+  }
+
+  .app{
+    max-width:520px;
+    margin:0 auto;
+    padding:calc(var(--safe-top) + 14px) 16px calc(var(--safe-bottom) + 110px);
+  }
+
+  /* Header */
+  header.top{
+    display:flex; align-items:center; justify-content:space-between;
+    gap:12px; margin-bottom:14px;
+  }
+  .brand{display:flex; align-items:center; gap:11px;}
+  .brand .logo{
+    width:42px; height:42px; border-radius:13px;
+    background:linear-gradient(145deg, var(--accent), var(--accent-2));
+    display:grid; place-items:center; flex:0 0 auto;
+    box-shadow:0 6px 18px rgba(110,168,254,.35);
+  }
+  .brand .logo svg{width:24px; height:24px;}
+  .brand h1{font-size:18px; line-height:1.05; margin:0; letter-spacing:.2px;}
+  .brand p{margin:2px 0 0; font-size:12px; color:var(--ink-faint);}
+
+  .wins-chip{
+    display:flex; align-items:center; gap:8px;
+    background:linear-gradient(145deg, rgba(255,206,77,.16), rgba(255,206,77,.06));
+    border:1px solid rgba(255,206,77,.35);
+    padding:8px 13px; border-radius:999px; white-space:nowrap;
+  }
+  .wins-chip .num{font-size:18px; font-weight:800; color:var(--gold); line-height:1;}
+  .wins-chip .lbl{font-size:10px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.8px;}
+
+  /* Tabs */
+  .tabs{
+    display:grid; grid-template-columns:1fr 1fr; gap:6px;
+    background:var(--bg-2); border:1px solid var(--line);
+    padding:6px; border-radius:16px; margin-bottom:18px;
+  }
+  .tab{
+    appearance:none; border:0; background:transparent; color:var(--ink-soft);
+    font-size:14px; font-weight:700; padding:12px 8px; border-radius:11px;
+    cursor:pointer; transition:.2s; min-height:48px;
+  }
+  .tab.active{ background:linear-gradient(145deg, var(--card-2), var(--card)); color:var(--ink); box-shadow:0 2px 10px rgba(0,0,0,.25);}
+
+  .view{display:none; animation:fade .35s ease both;}
+  .view.active{display:block;}
+  @keyframes fade{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:none;}}
+
+  .card{
+    background:linear-gradient(180deg, var(--card), var(--bg-2));
+    border:1px solid var(--line); border-radius:var(--radius);
+    padding:18px; margin-bottom:16px;
+  }
+  .card h2{margin:0 0 3px; font-size:16px;}
+  .card .sub{margin:0 0 16px; font-size:12.5px; color:var(--ink-faint); line-height:1.45;}
+
+  /* Weekly progress summary */
+  .summary{
+    display:flex; align-items:center; gap:16px; margin-bottom:6px;
+  }
+  .ring{position:relative; width:96px; height:96px; flex:0 0 auto;}
+  .ring svg{transform:rotate(-90deg);}
+  .ring .center{
+    position:absolute; inset:0; display:grid; place-items:center; text-align:center;
+  }
+  .ring .center .big{font-size:25px; font-weight:800; line-height:1;}
+  .ring .center .small{font-size:11px; color:var(--ink-faint); margin-top:2px;}
+  .summary .meta{flex:1; min-width:0;}
+  .summary .meta .state{font-size:15px; font-weight:700; margin:0 0 4px;}
+  .summary .meta .hint{font-size:12.5px; color:var(--ink-soft); margin:0; line-height:1.45;}
+
+  .target-row{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    margin-top:16px; padding-top:16px; border-top:1px solid var(--line);
+  }
+  .target-row label{font-size:13px; color:var(--ink-soft); font-weight:600;}
+  .stepper{display:flex; align-items:center; gap:4px; background:var(--bg-2); border:1px solid var(--line); border-radius:13px; padding:4px;}
+  .stepper button{
+    width:40px; height:40px; border-radius:10px; border:0; cursor:pointer;
+    background:var(--card-2); color:var(--ink); font-size:22px; font-weight:700; line-height:1;
+    display:grid; place-items:center; transition:.12s;
+  }
+  .stepper button:active{transform:scale(.9);}
+  .stepper .val{min-width:34px; text-align:center; font-size:18px; font-weight:800;}
+
+  /* Day grid */
+  .week-label{display:flex; justify-content:space-between; align-items:baseline; margin:2px 2px 12px;}
+  .week-label .range{font-size:12.5px; color:var(--ink-faint);}
+  .grid{display:grid; grid-template-columns:repeat(7,1fr); gap:8px;}
+  @media (max-width:380px){ .grid{gap:6px;} }
+
+  .day{
+    position:relative; min-height:var(--tap);
+    border:1.5px solid var(--line); border-radius:16px;
+    background:var(--bg-2);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px;
+    cursor:pointer; user-select:none; padding:8px 2px;
+    transition:transform .12s ease, background .2s, border-color .2s;
+    overflow:hidden;
+  }
+  .day:active{transform:scale(.93);}
+  .day .dname{font-size:11px; font-weight:700; color:var(--ink-faint); letter-spacing:.4px;}
+  .day .mark{
+    width:26px; height:26px; border-radius:50%;
+    border:2px solid var(--line); display:grid; place-items:center;
+    transition:.2s;
+  }
+  .day .mark svg{width:15px; height:15px; opacity:0; transform:scale(.4); transition:.25s cubic-bezier(.2,1.4,.5,1);}
+  .day.today{border-color:var(--accent);}
+  .day.today .dname{color:var(--accent);}
+  .day.done{
+    background:linear-gradient(160deg, rgba(70,214,166,.22), rgba(55,184,140,.10));
+    border-color:var(--good);
+    animation:pop .4s ease;
+  }
+  .day.done .mark{background:var(--good); border-color:var(--good);}
+  .day.done .mark svg{opacity:1; transform:scale(1); stroke:#06281f;}
+  .day.done .dname{color:var(--good);}
+  @keyframes pop{0%{transform:scale(1);}35%{transform:scale(1.12);}100%{transform:scale(1);}}
+
+  .minute-note{
+    margin-top:14px; font-size:12px; color:var(--ink-faint);
+    background:var(--bg-2); border:1px dashed var(--line); border-radius:13px;
+    padding:11px 13px; line-height:1.5;
+  }
+  .minute-note b{color:var(--ink-soft);}
+
+  /* Ladder */
+  .ladder-head{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:6px;}
+  .progress-wrap{margin:14px 0 4px;}
+  .progress-track{height:14px; border-radius:999px; background:var(--bg-2); border:1px solid var(--line); overflow:hidden;}
+  .progress-fill{height:100%; width:0; border-radius:999px; background:linear-gradient(90deg, var(--good-2), var(--good), var(--gold)); transition:width .6s cubic-bezier(.2,.9,.3,1);}
+  .progress-meta{display:flex; justify-content:space-between; margin-top:8px; font-size:12px; color:var(--ink-faint);}
+
+  .rungs{list-style:none; margin:6px 0 0; padding:0; display:flex; flex-direction:column; gap:9px;}
+  .rung{
+    display:flex; align-items:center; gap:13px;
+    background:var(--bg-2); border:1.5px solid var(--line); border-radius:15px;
+    padding:13px 14px; min-height:var(--tap); cursor:pointer; user-select:none;
+    transition:transform .12s ease, background .25s, border-color .25s;
+  }
+  .rung:active{transform:scale(.985);}
+  .rung .box{
+    width:30px; height:30px; flex:0 0 auto; border-radius:9px;
+    border:2px solid var(--ink-faint); display:grid; place-items:center; transition:.2s;
+  }
+  .rung .box svg{width:18px; height:18px; opacity:0; transform:scale(.3); transition:.3s cubic-bezier(.2,1.5,.5,1); stroke:#06281f;}
+  .rung .txt{flex:1; font-size:14.5px; line-height:1.35;}
+  .rung .num-badge{font-size:11px; color:var(--ink-faint); font-weight:700; flex:0 0 auto;}
+  .rung.earned{
+    background:linear-gradient(160deg, rgba(70,214,166,.16), rgba(110,168,254,.06));
+    border-color:var(--good);
+    animation:pop .45s ease;
+  }
+  .rung.earned .box{background:var(--good); border-color:var(--good);}
+  .rung.earned .box svg{opacity:1; transform:scale(1);}
+  .rung.earned .txt{color:var(--ink);}
+  .rung .edit-input{
+    flex:1; background:var(--card); border:1px solid var(--line); color:var(--ink);
+    border-radius:10px; padding:10px; font-size:14px; font-family:inherit;
+  }
+  .rung .del{
+    width:38px; height:38px; flex:0 0 auto; border:0; border-radius:10px; cursor:pointer;
+    background:rgba(255,255,255,.06); color:var(--ink-faint); font-size:18px; display:grid; place-items:center;
+  }
+  .rung .del:active{transform:scale(.9);}
+
+  .ladder-actions{display:flex; gap:9px; margin-top:14px;}
+  .btn{
+    flex:1; appearance:none; border:1px solid var(--line); cursor:pointer;
+    background:var(--card-2); color:var(--ink); font-size:13.5px; font-weight:700;
+    padding:13px; border-radius:13px; min-height:48px; transition:.12s;
+  }
+  .btn:active{transform:scale(.97);}
+  .btn.primary{background:linear-gradient(145deg, var(--accent), var(--accent-2)); border-color:transparent;}
+  .btn.ghost{background:transparent;}
+
+  .add-row{display:none; gap:9px; margin-top:12px;}
+  .add-row.show{display:flex;}
+  .add-row input{
+    flex:1; background:var(--bg-2); border:1px solid var(--line); color:var(--ink);
+    border-radius:13px; padding:13px; font-size:14px; font-family:inherit; min-height:48px;
+  }
+
+  .footer-note{text-align:center; font-size:11.5px; color:var(--ink-faint); margin:8px 0 0; line-height:1.5;}
+
+  /* Confetti + toast */
+  #fx{position:fixed; inset:0; pointer-events:none; z-index:50;}
+  .toast{
+    position:fixed; left:50%; bottom:calc(var(--safe-bottom) + 26px); transform:translateX(-50%) translateY(20px);
+    background:linear-gradient(145deg, var(--card-2), var(--card)); border:1px solid var(--line);
+    color:var(--ink); padding:13px 20px; border-radius:999px; font-size:14px; font-weight:600;
+    box-shadow:0 12px 30px rgba(0,0,0,.45); opacity:0; transition:.3s; z-index:60; pointer-events:none;
+    display:flex; align-items:center; gap:9px; max-width:90vw;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  .toast .emoji{font-size:18px;}
+
+  .float-plus{
+    position:absolute; font-weight:800; font-size:20px; color:var(--good);
+    pointer-events:none; animation:floatUp .9s ease-out forwards;
+  }
+  @keyframes floatUp{0%{opacity:0; transform:translateY(0) scale(.6);}20%{opacity:1;}100%{opacity:0; transform:translateY(-46px) scale(1.1);}}
+
+  .install-banner{
+    position:fixed; left:16px; right:16px; bottom:calc(var(--safe-bottom) + 16px);
+    max-width:488px; margin:0 auto; z-index:55;
+    background:linear-gradient(145deg, var(--card-2), var(--card)); border:1px solid var(--line);
+    border-radius:16px; padding:13px 15px; display:none; align-items:center; gap:12px;
+    box-shadow:0 14px 34px rgba(0,0,0,.5);
+  }
+  .install-banner.show{display:flex;}
+  .install-banner p{margin:0; font-size:12.5px; color:var(--ink-soft); flex:1; line-height:1.4;}
+  .install-banner .ib-btn{border:0; background:var(--accent); color:#06122b; font-weight:800; padding:10px 14px; border-radius:11px; font-size:13px; cursor:pointer;}
+  .install-banner .ib-x{border:0; background:transparent; color:var(--ink-faint); font-size:20px; cursor:pointer; padding:4px 8px;}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:.001ms !important; transition-duration:.05ms !important;}
+  }
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 6 9 17l-5-5"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Showing Up</h1>
+        <p>Consistency &amp; performance</p>
+      </div>
+    </div>
+    <div class="wins-chip" title="Winning weeks">
+      <span class="num" id="winsNum">0</span>
+      <span class="lbl">weeks<br>won</span>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-view="week" id="tabWeek">Weekly Show-Up</button>
+    <button class="tab" data-view="ladder" id="tabLadder">Pull-Up Ladder</button>
+  </nav>
+
+  <!-- WEEKLY SHOW-UP -->
+  <section class="view active" id="view-week">
+    <div class="card">
+      <div class="summary">
+        <div class="ring">
+          <svg width="96" height="96" viewBox="0 0 96 96">
+            <circle cx="48" cy="48" r="42" fill="none" stroke="var(--line)" stroke-width="9"/>
+            <circle id="ringFill" cx="48" cy="48" r="42" fill="none" stroke="var(--good)" stroke-width="9"
+                    stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264"
+                    style="transition:stroke-dashoffset .6s cubic-bezier(.2,.9,.3,1), stroke .4s;"/>
+          </svg>
+          <div class="center">
+            <div class="big" id="ringCount">0</div>
+            <div class="small" id="ringTarget">of 4</div>
+          </div>
+        </div>
+        <div class="meta">
+          <p class="state" id="weekState">Let's get the first one in 🙂</p>
+          <p class="hint" id="weekHint">Log any session to start your week.</p>
+        </div>
+      </div>
+
+      <div class="target-row">
+        <label>Weekly target</label>
+        <div class="stepper">
+          <button id="tgtMinus" aria-label="Lower target">−</button>
+          <span class="val" id="tgtVal">4</span>
+          <button id="tgtPlus" aria-label="Raise target">+</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="week-label">
+        <h2>This week</h2>
+        <span class="range" id="weekRange"></span>
+      </div>
+      <div class="grid" id="dayGrid"></div>
+      <div class="minute-note">
+        <b>Every session counts</b> — even a 15-minute minimum. Tap a day once you've shown up. No streak to break, no day to lose.
+      </div>
+    </div>
+  </section>
+
+  <!-- PULL-UP LADDER -->
+  <section class="view" id="view-ladder">
+    <div class="card">
+      <div class="ladder-head">
+        <div>
+          <h2>Pull-Up Ladder</h2>
+          <p class="sub" style="margin:2px 0 0;">Earned rungs stay earned. Permanent progress.</p>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-track"><div class="progress-fill" id="ladderFill"></div></div>
+        <div class="progress-meta">
+          <span id="ladderPct">0% climbed</span>
+          <span id="ladderCount">0 / 8 rungs</span>
+        </div>
+      </div>
+
+      <ul class="rungs" id="rungList"></ul>
+
+      <div class="add-row" id="addRow">
+        <input type="text" id="newRung" placeholder="Add your own rung…" maxlength="80" />
+        <button class="btn primary" id="addRungBtn" style="flex:0 0 auto; min-width:74px;">Add</button>
+      </div>
+
+      <div class="ladder-actions">
+        <button class="btn ghost" id="editToggle">Edit rungs</button>
+        <button class="btn" id="resetLadder">Reset ladder</button>
+      </div>
+    </div>
+    <p class="footer-note">Everything is saved on this device and works offline.</p>
+  </section>
+</div>
+
+<div class="toast" id="toast"><span class="emoji" id="toastEmoji">✅</span><span id="toastMsg"></span></div>
+
+<div class="install-banner" id="installBanner">
+  <p id="installText">Add to your home screen for one-tap access.</p>
+  <button class="ib-btn" id="installBtn">Install</button>
+  <button class="ib-x" id="installClose" aria-label="Dismiss">×</button>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- storage ---------- */
+  var KEY = "showingUp.v1";
+  var DEFAULT_RUNGS = [
+    "Assisted, neutral grip, controlled reps",
+    "Dropped the assist a notch",
+    "Dropped it again",
+    "Slow unassisted negatives",
+    "First unassisted rep",
+    "2 in a row",
+    "3 in a row",
+    "5 in a row"
+  ];
+
+  function defaultState(){
+    return {
+      week:{ start:null, days:[false,false,false,false,false,false,false], target:4 },
+      archive:[],            // [{start, won, sessions, target}]
+      rungs: DEFAULT_RUNGS.map(function(t){ return { text:t, earned:false }; })
+    };
+  }
+
+  function load(){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if(!raw) return defaultState();
+      var s = JSON.parse(raw);
+      var d = defaultState();
+      // merge defensively
+      s.week = s.week || d.week;
+      if(!Array.isArray(s.week.days) || s.week.days.length!==7) s.week.days = d.week.days;
+      if(typeof s.week.target!=="number") s.week.target = 4;
+      s.archive = Array.isArray(s.archive) ? s.archive : [];
+      s.rungs = Array.isArray(s.rungs) && s.rungs.length ? s.rungs : d.rungs;
+      return s;
+    }catch(e){ return defaultState(); }
+  }
+
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+
+  /* ---------- date helpers (Monday-based week) ---------- */
+  function mondayOf(date){
+    var d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    var day = (d.getDay() + 6) % 7;          // Mon=0 … Sun=6
+    d.setDate(d.getDate() - day);
+    return d;
+  }
+  function isoDate(d){
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  }
+  function fmtRange(startISO){
+    var s = new Date(startISO + "T00:00:00");
+    var e = new Date(s); e.setDate(e.getDate()+6);
+    var opt = { month:"short", day:"numeric" };
+    return s.toLocaleDateString(undefined,opt) + " – " + e.toLocaleDateString(undefined,opt);
+  }
+  function sessionsIn(days){ return days.reduce(function(a,b){ return a + (b?1:0); }, 0); }
+  function weekWon(days, target){ return sessionsIn(days) >= target; }
+
+  /* ---------- weekly rollover ---------- */
+  function rolloverIfNeeded(){
+    var thisMon = isoDate(mondayOf(new Date()));
+    if(!state.week.start){ state.week.start = thisMon; return; }
+    if(state.week.start === thisMon) return;
+
+    // archive the week that just ended (record whether it was won)
+    state.archive.push({
+      start: state.week.start,
+      sessions: sessionsIn(state.week.days),
+      target: state.week.target,
+      won: weekWon(state.week.days, state.week.target)
+    });
+    // fresh week, keep the chosen target
+    state.week = { start: thisMon, days:[false,false,false,false,false,false,false], target: state.week.target };
+    save();
+  }
+
+  function totalWins(){
+    var archived = state.archive.reduce(function(a,w){ return a + (w.won?1:0); }, 0);
+    return archived + (weekWon(state.week.days, state.week.target) ? 1 : 0);
+  }
+
+  /* ---------- DOM ---------- */
+  var $ = function(id){ return document.getElementById(id); };
+  var state = load();
+  rolloverIfNeeded();
+
+  var DAY_NAMES = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  var wasWonBefore = weekWon(state.week.days, state.week.target);
+
+  /* ----- Weekly view render ----- */
+  function renderWeek(){
+    var sessions = sessionsIn(state.week.days);
+    var target = state.week.target;
+    var won = weekWon(state.week.days, target);
+
+    $("winsNum").textContent = totalWins();
+    $("tgtVal").textContent = target;
+    $("ringCount").textContent = sessions;
+    $("ringTarget").textContent = "of " + target;
+    $("weekRange").textContent = fmtRange(state.week.start);
+    $("ringFill").setAttribute("stroke", won ? "var(--gold)" : "var(--good)");
+
+    var pct = Math.min(1, target ? sessions/target : 0);
+    $("ringFill").style.strokeDashoffset = String(264 - 264*pct);
+
+    var state_el = $("weekState"), hint_el = $("weekHint");
+    if(won){
+      state_el.textContent = "Week won 🎉";
+      hint_el.textContent = sessions > target
+        ? "Target hit — and you kept going. Bonus sessions are pure upside."
+        : "Target hit. This week is in the books as a win.";
+    }else if(sessions === 0){
+      state_el.textContent = "Fresh week ahead";
+      hint_el.textContent = "Log any session to start — even 15 minutes counts.";
+    }else{
+      var left = target - sessions;
+      state_el.textContent = sessions + " in" + (sessions===1?"" :"") + " — nice";
+      hint_el.textContent = left===1 ? "Just 1 more session to make it a winning week."
+                                     : left + " more sessions to make it a winning week.";
+    }
+
+    // day grid
+    var todayIdx = (new Date().getDay() + 6) % 7;
+    var isCurrentWeek = state.week.start === isoDate(mondayOf(new Date()));
+    var grid = $("dayGrid");
+    grid.innerHTML = "";
+    state.week.days.forEach(function(done, i){
+      var cell = document.createElement("div");
+      cell.className = "day" + (done?" done":"") + ((isCurrentWeek && i===todayIdx)?" today":"");
+      cell.setAttribute("role","button");
+      cell.setAttribute("aria-pressed", done?"true":"false");
+      cell.innerHTML =
+        '<span class="dname">'+DAY_NAMES[i]+'</span>'+
+        '<span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#06281f" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>';
+      cell.addEventListener("click", function(){ toggleDay(i, cell); });
+      grid.appendChild(cell);
+    });
+  }
+
+  function toggleDay(i, cell){
+    var nowDone = !state.week.days[i];
+    state.week.days[i] = nowDone;
+
+    var wonNow = weekWon(state.week.days, state.week.target);
+    save();
+    renderWeek();
+
+    if(nowDone){
+      buzz(12);
+      floatPlus(cell);
+      if(wonNow && !wasWonBefore){
+        celebrate();
+        showToast("🏆", "Week won! That's "+totalWins()+" in the bank.");
+      }else{
+        miniBurst(cell);
+        showToast("✅", encourage());
+      }
+    }
+    wasWonBefore = wonNow;
+  }
+
+  var ENCOURAGE = ["Showed up. That's the whole game.","Logged. Nice one.","Another one in.","That counts. Always does.","Good. Keep it light.","On the board."];
+  function encourage(){ return ENCOURAGE[Math.floor(Math.random()*ENCOURAGE.length)]; }
+
+  /* ----- target stepper ----- */
+  function setTarget(v){
+    state.week.target = Math.max(1, Math.min(7, v));
+    var wonNow = weekWon(state.week.days, state.week.target);
+    save();
+    renderWeek();
+    if(wonNow && !wasWonBefore){ celebrate(); showToast("🏆","Target reached — week won!"); }
+    wasWonBefore = wonNow;
+  }
+  $("tgtMinus").addEventListener("click", function(){ buzz(8); setTarget(state.week.target-1); });
+  $("tgtPlus").addEventListener("click", function(){ buzz(8); setTarget(state.week.target+1); });
+
+  /* ----- Ladder render ----- */
+  var editing = false;
+  function renderLadder(){
+    var list = $("rungList");
+    list.innerHTML = "";
+    var earned = state.rungs.reduce(function(a,r){ return a + (r.earned?1:0); }, 0);
+    var total = state.rungs.length;
+    var pct = total ? Math.round(earned/total*100) : 0;
+    $("ladderFill").style.width = pct + "%";
+    $("ladderPct").textContent = pct + "% climbed";
+    $("ladderCount").textContent = earned + " / " + total + " rungs";
+
+    state.rungs.forEach(function(r, i){
+      var li = document.createElement("li");
+      li.className = "rung" + (r.earned?" earned":"");
+
+      if(editing){
+        var inp = document.createElement("input");
+        inp.className = "edit-input"; inp.type="text"; inp.value = r.text; inp.maxLength = 80;
+        inp.addEventListener("input", function(){ state.rungs[i].text = inp.value; save(); });
+        var del = document.createElement("button");
+        del.className = "del"; del.innerHTML = "🗑"; del.setAttribute("aria-label","Delete rung");
+        del.addEventListener("click", function(e){
+          e.stopPropagation();
+          state.rungs.splice(i,1); save(); renderLadder();
+        });
+        li.appendChild(inp); li.appendChild(del);
+      }else{
+        li.innerHTML =
+          '<span class="box"><svg viewBox="0 0 24 24" fill="none" stroke="#06281f" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>'+
+          '<span class="txt"></span>'+
+          '<span class="num-badge">'+(i+1)+'</span>';
+        li.querySelector(".txt").textContent = r.text;
+        li.addEventListener("click", function(){ earnRung(i, li); });
+      }
+      list.appendChild(li);
+    });
+  }
+
+  function earnRung(i, li){
+    if(state.rungs[i].earned) return;   // permanent — never auto-unchecks; tapping again does nothing
+    state.rungs[i].earned = true;
+    save();
+    renderLadder();
+    buzz(15);
+    celebrate();
+    var earned = state.rungs.reduce(function(a,r){ return a + (r.earned?1:0); }, 0);
+    showToast("🧗", earned===state.rungs.length ? "Top of the ladder! Every rung earned." : "Rung earned — locked in for good.");
+  }
+
+  $("editToggle").addEventListener("click", function(){
+    editing = !editing;
+    this.textContent = editing ? "Done editing" : "Edit rungs";
+    $("addRow").classList.toggle("show", editing);
+    renderLadder();
+  });
+  function addRung(){
+    var v = $("newRung").value.trim();
+    if(!v) return;
+    state.rungs.push({ text:v, earned:false });
+    $("newRung").value = "";
+    save(); renderLadder();
+    showToast("➕","Rung added.");
+  }
+  $("addRungBtn").addEventListener("click", addRung);
+  $("newRung").addEventListener("keydown", function(e){ if(e.key==="Enter") addRung(); });
+  $("resetLadder").addEventListener("click", function(){
+    if(confirm("Reset the ladder to the default rungs? Earned progress will be cleared.")){
+      state.rungs = DEFAULT_RUNGS.map(function(t){ return { text:t, earned:false }; });
+      editing = false; $("editToggle").textContent="Edit rungs"; $("addRow").classList.remove("show");
+      save(); renderLadder();
+    }
+  });
+
+  /* ----- tabs ----- */
+  Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){
+    t.addEventListener("click", function(){
+      document.querySelectorAll(".tab").forEach(function(x){ x.classList.remove("active"); });
+      document.querySelectorAll(".view").forEach(function(x){ x.classList.remove("active"); });
+      t.classList.add("active");
+      $("view-" + t.dataset.view).classList.add("active");
+    });
+  });
+
+  /* ---------- feedback fx ---------- */
+  function buzz(ms){ if(navigator.vibrate){ try{ navigator.vibrate(ms); }catch(e){} } }
+
+  var toastTimer;
+  function showToast(emoji, msg){
+    $("toastEmoji").textContent = emoji;
+    $("toastMsg").textContent = msg;
+    var el = $("toast"); el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove("show"); }, 1900);
+  }
+
+  function floatPlus(cell){
+    var rect = cell.getBoundingClientRect();
+    var f = document.createElement("div");
+    f.className = "float-plus"; f.textContent = "+1";
+    f.style.left = (rect.left + rect.width/2 - 10) + "px";
+    f.style.top  = (rect.top + rect.height/2 - 10 + window.scrollY) + "px";
+    f.style.position = "fixed";
+    document.body.appendChild(f);
+    setTimeout(function(){ f.remove(); }, 900);
+  }
+
+  /* confetti — tiny, dependency-free */
+  var canvas = $("fx"), ctx = canvas.getContext("2d"), parts = [], raf = null;
+  function sizeCanvas(){ canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio; ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0); }
+  sizeCanvas(); addEventListener("resize", sizeCanvas);
+  var COLORS = ["#6ea8fe","#8b7bfb","#46d6a6","#ffce4d","#ff8fb1","#7be0ff"];
+
+  function spawn(x, y, n){
+    for(var i=0;i<n;i++){
+      var a = Math.random()*Math.PI*2, sp = 3 + Math.random()*7;
+      parts.push({
+        x:x, y:y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp - 4,
+        g:0.18 + Math.random()*0.12, s:5 + Math.random()*6,
+        rot:Math.random()*6.28, vr:(Math.random()-0.5)*0.4,
+        c:COLORS[(Math.random()*COLORS.length)|0], life:60 + Math.random()*30
+      });
+    }
+    if(!raf) raf = requestAnimationFrame(tick);
+  }
+  function tick(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    for(var i=parts.length-1;i>=0;i--){
+      var p = parts[i];
+      p.vy += p.g; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life--;
+      if(p.life<=0 || p.y > innerHeight + 40){ parts.splice(i,1); continue; }
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.life/30));
+      ctx.fillStyle = p.c; ctx.fillRect(-p.s/2, -p.s/2, p.s, p.s*0.6);
+      ctx.restore();
+    }
+    if(parts.length) raf = requestAnimationFrame(tick);
+    else { raf = null; ctx.clearRect(0,0,canvas.width,canvas.height); }
+  }
+  function celebrate(){ buzz([10,40,15]); spawn(innerWidth/2, innerHeight*0.42, 90); }
+  function miniBurst(cell){
+    var r = cell.getBoundingClientRect();
+    spawn(r.left + r.width/2, r.top + r.height/2, 22);
+  }
+
+  /* ---------- install (PWA) ---------- */
+  var deferredPrompt = null;
+  var isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  var dismissed = localStorage.getItem("showingUp.installDismissed") === "1";
+
+  window.addEventListener("beforeinstallprompt", function(e){
+    e.preventDefault(); deferredPrompt = e;
+    if(!isStandalone && !dismissed) $("installBanner").classList.add("show");
+  });
+  $("installBtn").addEventListener("click", function(){
+    if(deferredPrompt){
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.finally(function(){ deferredPrompt=null; $("installBanner").classList.remove("show"); });
+    }
+  });
+  $("installClose").addEventListener("click", function(){
+    $("installBanner").classList.remove("show");
+    localStorage.setItem("showingUp.installDismissed","1");
+  });
+  // iOS has no beforeinstallprompt — show a tip instead
+  if(isIOS && !isStandalone && !dismissed){
+    $("installText").textContent = "Add to Home Screen: tap Share, then “Add to Home Screen.”";
+    $("installBtn").style.display = "none";
+    $("installBanner").classList.add("show");
+  }
+
+  /* ---------- service worker ---------- */
+  if("serviceWorker" in navigator){
+    window.addEventListener("load", function(){
+      navigator.serviceWorker.register("sw.js").catch(function(){});
+    });
+  }
+
+  /* re-check rollover when returning to the app (e.g. across midnight Monday) */
+  document.addEventListener("visibilitychange", function(){
+    if(!document.hidden){
+      var before = JSON.stringify(state.week);
+      rolloverIfNeeded();
+      if(JSON.stringify(state.week) !== before){ wasWonBefore = weekWon(state.week.days, state.week.target); renderWeek(); renderLadder(); }
+    }
+  });
+
+  /* ---------- go ---------- */
+  renderWeek();
+  renderLadder();
+})();
+</script>
+</body>
+</html>
